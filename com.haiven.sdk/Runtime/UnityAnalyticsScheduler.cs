@@ -64,7 +64,7 @@ namespace Haiven.Sdk
             foreach (var callback in posts)
             {
                 try { callback(); }
-                catch (Exception error) { Debug.LogException(error); }
+                catch (Exception error) { HaivenUnityLog.Exception(error); }
             }
 #endif
             _mainThread?.Dispose();
@@ -150,7 +150,7 @@ namespace Haiven.Sdk
             }
             catch (Exception error)
             {
-                Post(() => Debug.LogException(error));
+                Post(() => HaivenUnityLog.Exception(error));
             }
         }
 
@@ -179,20 +179,20 @@ namespace Haiven.Sdk
             }
             catch (Exception error)
             {
-                Debug.LogException(error);
+                HaivenUnityLog.Exception(error);
                 return;
             }
 
             if (!IsDestroyed()) StartCoroutine(Observe(task));
             else if (task.IsFaulted && task.Exception is not null)
-                Debug.LogException(task.Exception.GetBaseException());
+                HaivenUnityLog.Exception(task.Exception.GetBaseException());
         }
 
         private static IEnumerator Observe(Task task)
         {
             while (!task.IsCompleted) yield return null;
             if (task.IsFaulted && task.Exception is not null)
-                Debug.LogException(task.Exception.GetBaseException());
+                HaivenUnityLog.Exception(task.Exception.GetBaseException());
         }
 
         private IEnumerator DelayCoroutine(TimeSpan duration, PendingDelay pending)

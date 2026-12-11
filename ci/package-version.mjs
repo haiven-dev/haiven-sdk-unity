@@ -9,4 +9,5 @@ const packageVersion = new RegExp(
 		`(?:\\+${buildIdentifier}(?:\\.${buildIdentifier})*)?$`,
 )
 
-export const isValidPackageVersion = (version) => typeof version === "string" && packageVersion.test(version)
+export const isValidPackageVersion = (version) =>
+	typeof version === "string" && packageVersion.exec(version)?.[0] === version

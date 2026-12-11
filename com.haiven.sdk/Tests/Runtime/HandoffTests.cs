@@ -59,13 +59,16 @@ namespace Haiven.Sdk.Tests
                 new Exchange(),
                 new UnityHandoffDispatcher());
 
-            foreach (HandoffCredentialEndReason reason in Enum.GetValues(typeof(HandoffCredentialEndReason)))
+            var reasons = (HandoffCredentialEndReason[])Enum.GetValues(typeof(HandoffCredentialEndReason));
+            Assert.That(reasons, Does.Contain(HandoffCredentialEndReason.CredentialRevoked));
+            Assert.That(reasons, Does.Contain(HandoffCredentialEndReason.CredentialRefused));
+            foreach (HandoffCredentialEndReason reason in reasons)
             {
                 tokens.Store(new HandoffCredential("rejected", "Bearer", DateTimeOffset.UtcNow.AddMinutes(5)));
                 coordinator.RestartLogin(reason);
                 Assert.That(tokens.Credential, Is.Null, reason.ToString());
             }
-            Assert.That(browser.Opens, Is.EqualTo(3));
+            Assert.That(browser.Opens, Is.EqualTo(reasons.Length));
         }
 
         private sealed class Browser : IHandoffBrowser

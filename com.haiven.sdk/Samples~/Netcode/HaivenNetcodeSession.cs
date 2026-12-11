@@ -41,7 +41,11 @@ namespace Haiven.Sdk.Samples.Netcode
             Session.Diagnostic += (what, error) => Debug.LogWarning($"[haiven-p2p] {what}: {error.Message}");
         }
 
-        /// <summary>Uses a signed-in game socket, opened with the game credential.</summary>
+        /// <summary>
+        /// Uses a game socket opened with the game credential, before or after it
+        /// authenticates. <see cref="HostAsync"/> and <see cref="JoinAsync"/> wait for it
+        /// to authenticate (<see cref="HaivenSessionCore.Authenticated"/>), up to 30 seconds.
+        /// </summary>
         public void Attach(HaivenSessionCore socket, string? connectionId = null) => Required().Attach(socket, connectionId);
 
         /// <summary>Creates a session and starts NGO as its host.</summary>

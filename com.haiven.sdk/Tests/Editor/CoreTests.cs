@@ -39,6 +39,66 @@ namespace Haiven.Sdk.Tests
         }
     }
 
+    /// <summary>
+    /// The Unity adapter's own SDK codes, which no session-core scenario reaches:
+    /// each is raised as a HaivenSdkException that carries its code and guidance,
+    /// and whose message is the default log line.
+    /// </summary>
+    public class AdapterGuidanceTests
+    {
+        [Test] public void SocketOffTheMainThreadRaisesMainThreadRequired()
+        {
+            var error = OffTheMainThread(() => new UnitySocket().Dispose());
+            AssertGuided(error, "main_thread_required", "config.main-thread-required");
+        }
+
+        [Test] public void HandoffDispatcherOffTheMainThreadRaisesMainThreadRequired()
+        {
+            var error = OffTheMainThread(() => new UnityHandoffDispatcher());
+            AssertGuided(error, "main_thread_required", "config.main-thread-required");
+        }
+
+        [Test] public void OpeningASessionBeforeConnectRaisesOpenedBeforeConnect()
+        {
+            using (var socket = new UnitySocket(HaivenDispatch.Direct))
+            using (var session = new HaivenSessionCore(socket, () => "scripted-token"))
+            {
+                var error = Assert.Throws<HaivenSdkException>(() => session.Opened());
+                AssertGuided(error, "realtime_opened_before_connect", "realtime.opened-before-connect");
+                Assert.That(error.Message, Does.Not.Contain("scripted-token"));
+            }
+        }
+
+        /// <summary>Runs <paramref name="action"/> on a thread with no synchronization context.</summary>
+        private static HaivenSdkException OffTheMainThread(Action action)
+        {
+            Exception thrown = null;
+            var thread = new Thread(() =>
+            {
+                try { action(); }
+                catch (Exception error) { thrown = error; }
+            });
+            thread.Start();
+            Assert.That(thread.Join(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(thrown, Is.TypeOf<HaivenSdkException>(), thrown?.ToString() ?? "nothing was thrown");
+            return (HaivenSdkException)thrown;
+        }
+
+        private static void AssertGuided(HaivenSdkException error, string code, string id)
+        {
+            Assert.That(error.Code.Value, Is.EqualTo(code));
+            Assert.That(error.Guidance.Id, Is.EqualTo(id));
+            Assert.That(error.Guidance.Action, Is.EqualTo(ErrorGuidanceAction.FixConfig));
+            Assert.That(error.Guidance.NextStep, Is.Not.Empty);
+            Assert.That(error.Guidance.DocsUrl, Does.StartWith("https://"));
+            // The default log line: haiven[<code>]: <message> | next: <next step> | <docs URL>.
+            Assert.That(error.Message, Does.StartWith("haiven[" + code + "]: "));
+            Assert.That(error.Message, Does.EndWith(" | next: " + error.Guidance.NextStep + " | " + error.Guidance.DocsUrl));
+            // Callers that caught the old InvalidOperationException still do.
+            Assert.That(error, Is.InstanceOf<InvalidOperationException>());
+        }
+    }
+
     public class PackagingTests
     {
         [Test] public void CoreIsCompiledFromPackageSource()

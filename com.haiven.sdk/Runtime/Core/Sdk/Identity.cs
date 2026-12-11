@@ -7,7 +7,6 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
-using Haiven.Sdk.Contracts;
 using Haiven.Sdk.Rest;
 
 namespace Haiven.Sdk
@@ -419,7 +418,7 @@ namespace Haiven.Sdk
             foreach (var unsubscribe in subscriptions) unsubscribe();
         }
 
-        private void OnLinked(AccountIdentityLinkedV0 value, long generation)
+        private void OnLinked(Contracts.V0.AccountIdentityLinked value, long generation)
         {
             lock (sync) if (disposed || generation != routerGeneration) return;
             HaivenIdentityMethod identity;
@@ -456,7 +455,7 @@ namespace Haiven.Sdk
             }
         }
 
-        private void OnLinkFailed(AccountIdentityLinkFailedV0 value, long generation)
+        private void OnLinkFailed(Contracts.V0.AccountIdentityLinkFailed value, long generation)
         {
             lock (sync) if (disposed || generation != routerGeneration) return;
             IdentityLinkFailure failure;
@@ -482,7 +481,7 @@ namespace Haiven.Sdk
             }
         }
 
-        private void OnMotd(MotdV0 value, long generation)
+        private void OnMotd(Contracts.V0.Motd value, long generation)
         {
             lock (sync) if (disposed || generation != routerGeneration) return;
             HaivenMotd motd;
@@ -527,7 +526,7 @@ namespace Haiven.Sdk
         private static HaivenMotd NormalizeMotd(Motd value) => NormalizeMotd(
             value.Id, value.Title, value.Body, value.Url, value.StartsAt, value.EndsAt);
 
-        private static HaivenMotd NormalizeMotd(MotdV0 value) => NormalizeMotd(
+        private static HaivenMotd NormalizeMotd(Contracts.V0.Motd value) => NormalizeMotd(
             value.Id, value.Title, value.Body, value.Url, value.StartsAt, value.EndsAt);
 
         private static HaivenMotd NormalizeMotd(

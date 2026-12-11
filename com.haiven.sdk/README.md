@@ -20,21 +20,17 @@ source are not redistributed here.
 
 ## Installing
 
-Pin a reviewed release tag or full commit of the public `haiven-sdk-unity`
-repository in `Packages/manifest.json`:
+In Unity, open **Window → Package Manager** and select
+**Install package from git URL** (called **Add package from git URL** in older
+editors) from the **+** menu. Paste this URL and select **Install** or **Add**.
 
-```json
-{
-  "dependencies": {
-    "com.haiven.sdk": "https://github.com/haiven-dev/haiven-sdk-unity.git?path=/com.haiven.sdk#<tag-or-full-commit>"
-  }
-}
+```text
+https://github.com/haiven-dev/haiven-sdk-unity.git?path=/com.haiven.sdk#v0.1.0-preview.2
 ```
 
-Do not install `main` or an unpinned Git URL, because those move. Commit
-`Packages/manifest.json` and `Packages/packages-lock.json` together. The full
-guide, with sign-in, REST, realtime, and chat, is at
-[docs.sbx.haiven.gg/engines/unity](https://docs.sbx.haiven.gg/engines/unity).
+Commit `Packages/manifest.json` and `Packages/packages-lock.json` together.
+The [Unity guide](https://docs.haiven.gg/engines/unity) also covers sign-in,
+REST, realtime, and chat.
 
 The package manifest declares Unity `2022.3` as its minimum. Public-Alpha
 evidence qualifies only Unity `2022.3.62f2` with its matching WebGL module;
@@ -107,17 +103,54 @@ never shipped.
 
 ## Game login handoff
 
-`HandoffCoordinator` opens Haiven's first-party `/connect/game` page, validates
-the returned state, exchanges the one-use code with S256 PKCE, and gives the
-host an opaque access token plus its absolute expiry. The game owns every
-platform-sensitive boundary:
+Desktop sign-in is one call. It reuses a saved credential when `tokens` still
+holds a valid one, and otherwise binds the loopback redirect, opens Haiven's
+sign-in page, and returns the opaque access token plus its absolute expiry.
+Call it from Unity's main thread. Register the full redirect, port included.
+Use `127.0.0.1` or `[::1]`, never `localhost`.
+
+```csharp
+var credential = await UnityHandoffSignIn.StartSignInHandoffAsync(
+    new Uri("https://haiven.gg/connect/game"),
+    new Uri("https://haiven.gg/v0/auth/handoff/exchange"),
+    "your-public-integration-id",
+    new Uri("http://127.0.0.1:47615/haiven/callback"),
+    tokens);
+```
+
+Omit `tokens` and the call uses a new memory store, so the next launch signs
+in again. A shipped game passes the same `IHandoffCredentialStore` each time,
+backed by the platform's secure credential store. Do not put the bearer in
+`PlayerPrefs`. A durable credential has a null `ExpiresAt`. Revoking signs the
+player out of all games, not one game. The handoff has no client secret and
+returns no refresh token. On metadata expiry, REST `401`, WebSocket
+`auth.expired`, a `1008 credential_revoked` close (`CredentialRevoked`), or a
+handshake refused with `1008 unauthorized` (`CredentialRefused`), call
+`StartSignInHandoffAsync` again with `replace:` set to that reason. It clears
+the saved credential before binding the callback port, then opens a fresh
+handoff. A busy port still leaves that credential cleared. It never uses the
+web refresh route.
+
+A busy port throws `HandoffException` before the browser opens. A `localhost`
+redirect throws `HandoffException` with code `redirect_uri_localhost`. Bound
+the wait with a cancellation token. Not available on WebGL, which has no
+sockets. The Boss Room demo uses this path (`demos/bossroom`, "Sign in with
+Haiven").
+
+### Custom scheme and WebGL
+
+A custom scheme or a WebGL HTTPS callback still uses `HandoffCoordinator`.
+The game owns the deep-link delivery. `HandoffDeepLinkReceiver` subscribes to
+`Application.deepLinkActivated`; if the game was launched from a deep link,
+also pass the initial callback URL to `receiver.Receive(...)`. For WebGL,
+deliver the configured web callback the same way from the host page.
 
 ```csharp
 var tokens = new MemoryHandoffTokenStore();
 var coordinator = new HandoffCoordinator(
     new HandoffOptions(
-        new Uri("https://app.haiven.gg/connect/game"),
-        new Uri("https://api.haiven.gg/v0/auth/handoff/exchange"),
+        new Uri("https://haiven.gg/connect/game"),
+        new Uri("https://haiven.gg/v0/auth/handoff/exchange"),
         "your-public-integration-id",
         new Uri("your-game://haiven/callback")),
     new UnityHandoffBrowser(),
@@ -132,50 +165,65 @@ coordinator.Completed += credential => StartGameSession(
     credential.AccessToken,
     credential.ExpiresAt);
 coordinator.Failed += error => ShowLoginError(error.Message);
-coordinator.BeginLogin();
+if (coordinator.Resume() is null) coordinator.BeginLogin();
 ```
 
-Create `UnityHandoffDispatcher` on Unity's main thread. The receiver subscribes
-to `Application.deepLinkActivated`; if the game was launched from a deep link,
-the host should also pass the initial callback URL to `receiver.Receive(...)`.
-For WebGL, deliver the configured web callback the same way from the host page.
-`UnityHandoffHttpTransport` uses an explicit form body and `UnityWebRequest`, so
-the exchange does not depend on `HttpClient`, threads, or a native socket stack.
+Create `UnityHandoffDispatcher` on Unity's main thread. Subscribe to
+`Completed` before `Resume()`, because a reused credential raises `Completed`
+before `Resume()` returns. `UnityHandoffHttpTransport` uses an explicit form
+body and `UnityWebRequest`, so the exchange does not depend on `HttpClient`,
+threads, or a native socket stack. The included transaction store is
+memory-only: the verifier is one-use, is removed before exchange, and expires
+locally after 15 minutes.
 
-The included transaction store is deliberately memory-only: the verifier is
-one-use, is removed before exchange, and expires locally after 15 minutes. The
-included token store also keeps the credential only in memory, so it is for
-development only. A shipped game supplies an `IHandoffCredentialStore` backed by
-its platform's secure credential store (do not put the bearer in `PlayerPrefs`)
-and calls `coordinator.Resume()` before `BeginLogin()`: a saved credential is
-reused without opening the browser and raises `Completed`. A durable credential
-has a null `ExpiresAt`. The handoff has no
-client secret and returns no refresh token. On metadata expiry, REST `401`, or
-WebSocket `auth.expired`, call `RestartLogin`; it clears before opening a fresh
-handoff and never uses the web refresh route.
+## Configuration and error guidance
 
-### Desktop loopback redirect
-
-A desktop game with no registered custom scheme can receive the redirect on a
-loopback port instead (RFC 8252 section 7.3). Haiven matches redirects
-exactly, so register a fixed port with an IP literal, for example
-`http://127.0.0.1:47615/haiven/callback`, never `localhost`.
-`LoopbackHandoffListener` (in the vendored core) binds that port before the
-browser opens, answers the matching `GET` with a static page that echoes
-nothing, and hands the unparsed callback back to the coordinator:
+Put the `haiven.json` file Studio's config download gives you at
+`Assets/Resources/haiven.json`, then load it with `HaivenUnityConfig.Load()`.
+It is checked at once, with no network request, and every URL comes from the
+config you download in Studio at https://haiven.gg unless `api_base_url` overrides it:
 
 ```csharp
-using (var listener = LoopbackHandoffListener.Start(options.RedirectUri))
-{
-    // BeginLogin, wait for the redirect, then CompleteAsync, on the caller's context.
-    var credential = await coordinator.LoginAsync(listener, cancellationToken);
-}
+var config = HaivenUnityConfig.Load();           // Assets/Resources/haiven.json
+var credential = await UnityHandoffSignIn.StartSignInHandoffAsync(config);
+await socket.ConnectAsync(config.RealtimeUri);
+var rest = new UnityRestApiTransport(config.RestUri, () => token) { Environment = config.Environment };
+var session = new HaivenSessionCore(socket, () => token) { Environment = config.Environment };
 ```
 
-Await it from Unity's main thread so `UnityHandoffHttpTransport` runs there.
-A busy port throws `HandoffException` from `Start`; cancelling the wait stops
-the listener. Not available on WebGL, which has no sockets. The Boss Room demo
-uses this path (`demos/bossroom`, "Sign in with Haiven").
+A problem throws `HaivenSdkException` with an SDK error code, such as
+`config_missing_integration_id` or `redirect_uri_localhost`. The package
+raises two codes of its own the same way: `main_thread_required` when
+`UnitySocket` or `UnityHandoffDispatcher` is created off Unity's main thread,
+and `realtime_opened_before_connect` when a session is opened on a
+`UnitySocket` before `ConnectAsync` has completed. Its message is the log line
+`haiven[<code>]: <message> | next: <next step> | <docs URL>`, so the console
+already says what to do, and errors the package logs itself use the same line.
+
+Every error the SDK hands a game carries `Guidance`: a stable `Id`, a
+`NextStep`, a `DocsUrl`, and an `Action` (`fix-config`, `sign-in-again`,
+`retry`, `report` or `wait`, the `ErrorGuidanceAction` constants).
+`HaivenRestException.Guidance` covers the error code, or the HTTP status when
+there is no body, and `HaivenRestException.Reason` is the refusal's additive
+reason when the server sent one. A frame with an `Error` has
+`ServerFrame.Guidance`, a session closed with a reason has
+`HaivenSessionCore.CloseGuidance`, and `HandoffException` has `Code` (an
+`SdkErrorCode`, or null when none names the failure) and `Guidance`. A code
+this build does not know keeps its value, gets the `unknown-code` guidance,
+and reports `false` from `HaivenRestException.IsCodeRecognised` or
+`ServerFrame.IsErrorRecognised`. `ErrorGuidance.For(surface, code[, reason])` looks one up
+directly, and `ErrorGuidance.Describe` formats the log line
+`haiven[<code>]: <message> | next: <next step> | <docs URL>`. Branch on the
+code or the guidance id, never on the wording.
+
+`DocsUrl` is in the configured environment's docs wherever the SDK knows that
+environment: `HaivenConfig`'s own errors, and every `HandoffException` (or
+refusal) `UnityHandoffSignIn.StartSignInHandoffAsync(config)` raises,
+including the exchange transport's. A custom-scheme `HandoffCoordinator`
+built from `config.CreateHandoffOptions()` does the same. Set `Environment` from
+`config.Environment` on `UnityRestApiTransport` and `HaivenSessionCore`, as
+above, for REST refusals and for realtime frames and closes; without it they
+link to the docs at https://docs.haiven.gg.
 
 ## JSON: built in, or System.Text.Json by opt-in
 
@@ -191,7 +239,7 @@ pinned NuGet closure restored from
 `HAIVEN_SDK_SYSTEM_TEXT_JSON` to **Player Settings > Scripting Define Symbols**.
 The constrained `Haiven.Sdk.SystemTextJson.Unity` assembly then compiles the
 vendored adapter source and selects that codec before the first scene loads.
-The staging command also writes exact third-party notices. A git-URL install
+That command also writes exact third-party notices. A git-URL install
 continues to use the dependency-free built-in codec because it contains no DLLs.
 
 **`UnityEngine.JsonUtility` is still not a safe reader here, and the reason is
@@ -205,7 +253,123 @@ server-initiated event read as a *failed reply*. The built-in reader keeps
 
 `HaivenP2PSession` in `Runtime/Core` creates and joins Haiven's P2P sessions,
 signals over the game socket, resumes after a dropped socket and checks the
-roster. That source ships in this package. The Unity package adds the data transport:
+roster. That source ships in this package.
+
+Create and join in this order:
+
+1. Build the controller over the game's REST API, built with the environment
+   id from Studio (`new RestApi(transport, null, config.IntegrationId)`).
+2. Create the game socket's `HaivenSessionCore` and `Attach` it. Attaching
+   before `Opened()` is simplest; attaching after it authenticated works too.
+3. Connect the socket and call `session.Opened()`, with the game credential
+   from the sign-in handoff.
+4. Create or join. The call waits for `session.Authenticated` itself, up to
+   `AuthenticationTimeout`, so make it right after `Opened()`.
+5. Call `Tick()` every frame.
+6. After a reconnect, attach the new socket's session the same way: the
+   participation resumes on it.
+
+```csharp
+using System;
+using System.Threading.Tasks;
+using Haiven.Sdk;
+using Haiven.Sdk.Rest;
+using UnityEngine;
+
+public sealed class HaivenP2PExample : MonoBehaviour
+{
+    private HaivenP2PSession p2p;
+
+    // The example opens the game socket, so it closes it: HaivenP2PSession.Dispose
+    // releases only its own subscriptions, never a socket the game attached.
+    private UnitySocket socket;
+    private HaivenSessionCore session;
+
+    // rest: new RestApi(transport, null, config.IntegrationId), so it names the game;
+    // realtime: config.RealtimeUri; gameCredential: from the sign-in handoff.
+    public async Task<HaivenSessionAdmission> HostAsync(RestApi rest, Uri realtime, Func<string> gameCredential)
+    {
+        StartController(rest);
+        p2p.Ended += (reason, code) => Debug.Log($"Haiven P2P session ended: {reason} {code}");
+        await ConnectGameSocketAsync(realtime, gameCredential);
+        var room = await p2p.CreateAsync(new HaivenSessionCreateOptions(maxMembers: 4));
+        // Hand p2p.Signaling and p2p.IceOptions to the transport, and set p2p.Peers.
+        return room;
+    }
+
+    public async Task<HaivenSessionAdmission> JoinAsync(RestApi rest, Uri realtime, Func<string> gameCredential, string sessionId)
+    {
+        StartController(rest);
+        await ConnectGameSocketAsync(realtime, gameCredential);
+        return await p2p.JoinAsync(sessionId);
+    }
+
+    private void StartController(RestApi rest)
+    {
+        p2p?.Dispose();
+        CloseGameSocket();
+        p2p = new HaivenP2PSession(new HaivenSessionsClient(rest));
+    }
+
+    // Run it again with a new socket after a disconnect: attaching it resumes the session.
+    private async Task ConnectGameSocketAsync(Uri realtime, Func<string> gameCredential)
+    {
+        var next = new UnitySocket();
+        var nextSession = new HaivenSessionCore(next, gameCredential);
+        p2p.Attach(nextSession);
+        CloseGameSocket();         // the socket it replaced
+        socket = next;
+        session = nextSession;
+        try
+        {
+            await next.ConnectAsync(realtime);
+        }
+        catch
+        {
+            if (socket == next) CloseGameSocket();
+            throw;
+        }
+        // Sends the first-frame authentication. CreateAsync and JoinAsync wait for
+        // session.Authenticated, up to p2p.AuthenticationTimeout, and throw if the
+        // socket is refused, closes, or has not signed in by then.
+        nextSession.Opened();
+    }
+
+    private void CloseGameSocket()
+    {
+        session?.Dispose();
+        socket?.Dispose();         // ends the connection and its receive loop
+        session = null;
+        socket = null;
+    }
+
+    private void Update() => p2p?.Tick();
+
+    private void OnDestroy()
+    {
+        p2p?.Dispose();
+        CloseGameSocket();
+    }
+}
+```
+
+- **`CreateAsync` and `JoinAsync` wait for sign-in.** The server binds the
+  participation to the `connectionId` in `auth.success`, so on an attached
+  socket that is still authenticating both calls wait for `Authenticated`, up
+  to `AuthenticationTimeout` (30 seconds by default) or until their
+  `CancellationToken` is cancelled, before they send anything. The example
+  relies on that wait. A wait of your own on `Authenticated` has no deadline
+  unless you give it one: the controller's timeout starts only when
+  `CreateAsync` or `JoinAsync` is called.
+- **`haiven: the game socket has not authenticated`** is the
+  `InvalidOperationException` they throw instead: at once with no socket
+  attached, otherwise when the wait times out, the server refuses the
+  credential, or the socket closes. The message names the cause and what to
+  call first.
+  `p2p.Channel?.IsOpen` is true once admission can start. Passing the
+  `connectionId` to `Attach` still works but is no longer needed.
+
+The Unity package adds the data transport:
 
 - **`UnityWebRtcPeerTransport`** (`Runtime/WebRtc`, assembly
   `Haiven.Sdk.WebRtc`) implements `IHaivenPeerTransport` on `com.unity.webrtc`
@@ -250,4 +414,4 @@ narrower than the current source evidence:
    payload decoding; see the scope recorded in `Runtime/link.xml`.
 3. **The optional System.Text.Json codec under IL2CPP.** The built-in codec uses
    no reflection and runs in the WebGL harness. The local System.Text.Json
-   staging path is compiled outside Unity but has not run in a player build.
+   adapter path is compiled outside Unity but has not run in a player build.

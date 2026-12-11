@@ -49,12 +49,12 @@ namespace Haiven.Sdk.WebRtc.Tests
             return bytes;
         }
 
-        public static IEnumerator Until(Func<bool> condition, float timeout = Timeout)
+        public static IEnumerator Until(Func<bool> condition, float timeout = Timeout, string message = "timed out")
         {
             var deadline = Time.realtimeSinceStartup + timeout;
             while (!condition())
             {
-                if (Time.realtimeSinceStartup > deadline) Assert.Fail("timed out");
+                if (Time.realtimeSinceStartup > deadline) Assert.Fail(message);
                 yield return null;
             }
         }

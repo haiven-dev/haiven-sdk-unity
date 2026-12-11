@@ -291,7 +291,7 @@ namespace Haiven.Sdk
             {
                 if (generation == Volatile.Read(ref accountLifetimeGeneration))
                     SetStatus("operation_failed");
-                Debug.LogException(error);
+                HaivenUnityLog.Exception(error);
             }
         }
 
@@ -313,7 +313,7 @@ namespace Haiven.Sdk
             {
                 if (generation == Volatile.Read(ref accountLifetimeGeneration))
                     SetStatus("operation_failed");
-                Debug.LogException(error);
+                HaivenUnityLog.Exception(error);
             }
         }
 

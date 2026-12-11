@@ -75,7 +75,8 @@ namespace Haiven.Sdk.WebRtc.Tests
             yield return pair.Connect();
 
             Assert.That(pair.Host.IsOpen || pair.Guest.IsOpen, Is.False, "a channel opened to an unadmitted peer");
-            Assert.That(pair.GuestClosed, Is.Not.Null, "the guest did not report the failed handshake");
+            // Connect returns when either side closes, and the host may close first.
+            yield return Until(() => pair.GuestClosed != null, message: "the guest did not report the failed handshake; " + pair.Failure);
             Debug.Log($"[haiven-webrtc] tampered fingerprint: guest closed with '{pair.GuestClosed}'");
         }
 
@@ -95,7 +96,9 @@ namespace Haiven.Sdk.WebRtc.Tests
                 match => match.Groups[1].Value + (match.Groups[2].Value == "00" ? "01" : "00"));
             yield return pair.Connect();
             Assert.That(pair.Host.IsOpen || pair.Guest.IsOpen, Is.False, "a channel opened to an unadmitted guest");
-            Assert.That(pair.HostClosed, Is.Not.Null, "the host did not report the failed handshake");
+            // Connect returns when either side closes, and the guest may close first.
+            yield return Until(() => pair.HostClosed != null, message: "the host did not report the failed handshake; " + pair.Failure);
+            Debug.Log($"[haiven-webrtc] tampered offer fingerprint: {pair.Failure}");
         }
     }
 }

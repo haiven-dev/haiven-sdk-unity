@@ -1,6 +1,6 @@
 {
   "name": "com.haiven.sdk",
-  "version": "0.1.0-preview.1",
+  "version": "0.1.0-preview.2",
   "displayName": "Haiven SDK",
   "description": "Client SDK for Haiven WebSocket and game login handoff APIs in Unity, including WebGL.",
   "license": "Apache-2.0",

@@ -35,6 +35,13 @@ namespace Haiven.Sdk
             this.accessToken = accessToken ?? (() => null);
         }
 
+        /// <summary>
+        /// The configured environment (<see cref="HaivenConfig.Environment"/>), whose
+        /// docs host the guidance on a refused request links to; null uses the
+        /// default environment's docs.
+        /// </summary>
+        public string? Environment { get; set; }
+
         public Uri Url(string path)
         {
             if (path is null) throw new ArgumentNullException(nameof(path));
@@ -93,7 +100,8 @@ namespace Haiven.Sdk
                 if (webRequest.responseCode > 0)
                     throw new HaivenRestException(
                         checked((int)webRequest.responseCode), body,
-                        "haiven: REST request failed with HTTP " + webRequest.responseCode + ".");
+                        "haiven: REST request failed with HTTP " + webRequest.responseCode + ".",
+                        Environment);
                 throw new InvalidOperationException(
                     "haiven: REST transport failed: " + (webRequest.error ?? "unknown error"));
             }

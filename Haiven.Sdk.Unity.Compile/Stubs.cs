@@ -34,8 +34,11 @@ namespace UnityEngine
 
     public sealed class Coroutine { }
 
+    // gameObject and AddComponent are here for the docs' examples, which
+    // scripts/check_examples.py compiles against this assembly.
     public class MonoBehaviour
     {
+        public GameObject gameObject => new GameObject();
         protected Coroutine StartCoroutine(System.Collections.IEnumerator routine) => new Coroutine();
         protected void StopAllCoroutines() { }
         protected int GetInstanceID() => 0;
@@ -59,7 +62,27 @@ namespace UnityEngine
 
     public static class Debug
     {
+        public static void Log(object message) { }
+        public static void LogWarning(object message) { }
         public static void LogException(System.Exception exception) { }
+        public static void LogError(object message) { }
+    }
+
+    public class Object { }
+
+    public sealed class GameObject : Object
+    {
+        public T AddComponent<T>() where T : MonoBehaviour => default!;
+    }
+
+    public class TextAsset : Object
+    {
+        public string text => "";
+    }
+
+    public static class Resources
+    {
+        public static T? Load<T>(string path) where T : Object => null;
     }
 
     public static class Time
@@ -86,6 +109,7 @@ namespace UnityEngine
     {
         public static event System.Action<string>? deepLinkActivated;
         public static string persistentDataPath => "";
+        public static string absoluteURL => "";
         public static void OpenURL(string url) { }
         public static void RaiseDeepLink(string url) => deepLinkActivated?.Invoke(url);
     }
