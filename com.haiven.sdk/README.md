@@ -18,6 +18,14 @@ This package does not contain Unity Technologies source code. It is Haiven
 code that calls Unity APIs. Unity editor assemblies and `com.unity.*` package
 source are not redistributed here.
 
+<!-- generated:handcoding -->
+
+## Hand-code Haiven features
+
+**Unity:** [Set up and sign in](https://docs.haiven.gg/engines/unity) · [Chat](https://docs.haiven.gg/engines/unity/chat) · [Message of the Day](https://docs.haiven.gg/engines/unity/motd) · [Entitlements](https://docs.haiven.gg/engines/unity/entitlements) · [Realtime and sessions](https://docs.haiven.gg/engines/unity/realtime) · [Analytics and telemetry](https://docs.haiven.gg/engines/unity/analytics) · [Account linking and credentials](https://docs.haiven.gg/engines/unity/identity) · [Rewards](https://docs.haiven.gg/engines/unity/rewards) · [Player access](https://docs.haiven.gg/engines/unity/player-access)
+
+<!-- /generated:handcoding -->
+
 ## Installing
 
 In Unity, open **Window → Package Manager** and select
@@ -25,7 +33,7 @@ In Unity, open **Window → Package Manager** and select
 editors) from the **+** menu. Paste this URL and select **Install** or **Add**.
 
 ```text
-https://github.com/haiven-dev/haiven-sdk-unity.git?path=/com.haiven.sdk#v0.1.0-preview.2
+https://github.com/haiven-dev/haiven-sdk-unity.git?path=/com.haiven.sdk#v0.1.0-preview.3
 ```
 
 Commit `Packages/manifest.json` and `Packages/packages-lock.json` together.
@@ -42,7 +50,14 @@ core as generated source, including `BuiltInJsonCodec`. No managed DLL or NuGet
 restore is required for the default install.
 
 For `AnalyticsBatcher`, add `UnityAnalyticsScheduler` to a long-lived game
-object and pass it as the batcher's `scheduler`. It uses ordinary tasks in the
+object and pass it as the batcher's `scheduler`. The batcher queues and sends
+nothing until the host sets `AnalyticsBatcherOptions.Consent` or calls
+`SetConsent` with `TelemetryConsent.Essential` (only `sdk.health` and
+`game.launch`, with no session id) or, after the player opts in,
+`TelemetryConsent.Extended`. Extended batches go through the batcher's `api`,
+which may attach the signed-in player's bearer; Essential batches go through
+its `anonymousApi`, a `RestApi` over a `UnityRestApiTransport` with no token
+source. Without an `anonymousApi`, Essential queues and sends nothing. It uses ordinary tasks in the
 editor and desktop/mobile players, and Unity coroutines in a WebGL player so
 enqueue, flush, retry delays, and diagnostics do not depend on a thread pool.
 

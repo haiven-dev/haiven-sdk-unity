@@ -37,6 +37,14 @@ from disk**), and choose the folder that contains `Assets`, `Packages`, and
 `ProjectSettings`. Select editor `6000.0.52f1` when Hub asks. The first
 import is slow.
 
+<!-- generated:handcoding -->
+
+## Hand-code Haiven features
+
+**Unity:** [Set up and sign in](https://docs.haiven.gg/engines/unity) · [Chat](https://docs.haiven.gg/engines/unity/chat) · [Message of the Day](https://docs.haiven.gg/engines/unity/motd) · [Entitlements](https://docs.haiven.gg/engines/unity/entitlements) · [Realtime and sessions](https://docs.haiven.gg/engines/unity/realtime) · [Analytics and telemetry](https://docs.haiven.gg/engines/unity/analytics) · [Account linking and credentials](https://docs.haiven.gg/engines/unity/identity) · [Rewards](https://docs.haiven.gg/engines/unity/rewards) · [Player access](https://docs.haiven.gg/engines/unity/player-access)
+
+<!-- /generated:handcoding -->
+
 ## Install the haiven CLI
 
 `haiven` is optional. You do not need it to open the Boss Room demo or to
@@ -148,7 +156,7 @@ compiles it with your project. A plain .NET host outside Unity uses the
 2. Paste this release URL and select **Install** (or **Add** in older editors).
 
    ```text
-   https://github.com/haiven-dev/haiven-sdk-unity.git?path=/com.haiven.sdk#v0.1.0-preview.2
+   https://github.com/haiven-dev/haiven-sdk-unity.git?path=/com.haiven.sdk#v0.1.0-preview.3
    ```
 
    Keep the release tag in the URL. Unity needs Git on `PATH` and compiles
@@ -158,8 +166,8 @@ compiles it with your project. A plain .NET host outside Unity uses the
 
 ### Release download
 
-Download `com.haiven.sdk-0.1.0-preview.2-source.tgz`, the package as C# source, from the
-[Unity SDK release](https://github.com/haiven-dev/haiven-sdk-unity/releases/tag/v0.1.0-preview.2).
+Download `com.haiven.sdk-0.1.0-preview.3-source.tgz`, the package as C# source, from the
+[Unity SDK release](https://github.com/haiven-dev/haiven-sdk-unity/releases/tag/v0.1.0-preview.3).
 Unity compiles it with your project. Use **Package Manager → + → Add package from tarball** and select the file.
 Verify the tarball with the release's `SHA256SUMS`.
 

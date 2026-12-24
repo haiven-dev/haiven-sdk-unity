@@ -63,6 +63,7 @@ namespace Haiven.Sdk.Tests
                 },
                 new AnalyticsBatcherOptions
                 {
+                    Consent = TelemetryConsent.Extended,
                     BatchSize = 1,
                     MaxBufferedEvents = 1,
                     FlushInterval = TimeSpan.Zero,
@@ -103,6 +104,7 @@ namespace Haiven.Sdk.Tests
                 },
                 new AnalyticsBatcherOptions
                 {
+                    Consent = TelemetryConsent.Extended,
                     BatchSize = 1,
                     MaxBufferedEvents = 1,
                     FlushInterval = TimeSpan.FromHours(1),
@@ -143,6 +145,7 @@ namespace Haiven.Sdk.Tests
                 },
                 new AnalyticsBatcherOptions
                 {
+                    Consent = TelemetryConsent.Extended,
                     BatchSize = 1,
                     MaxBufferedEvents = 1,
                     FlushInterval = TimeSpan.FromHours(1),
